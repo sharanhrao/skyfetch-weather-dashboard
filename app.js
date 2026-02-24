@@ -1,35 +1,46 @@
-// Step 1: Add your API key
-const apiKey = "d4f114df407ad407649d2d500c04a968";
+const cityInput = document.getElementById("cityInput");
+const searchBtn = document.getElementById("searchBtn");
+const weatherDiv = document.getElementById("weather");
 
-// Step 2: Choose a city
-const city = "London";
+async function getWeather(city) {
+    try {
+        showLoading();
+        searchBtn.disabled = true;
 
-// Step 3: Create API URL
-const url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+        const response = await axios.get(
+            `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=YOUR_API_KEY&units=metric`
+        );
 
-// Step 4: Fetch weather data
-axios.get(url)
-    .then(function(response) {
+        displayWeather(response.data);
 
-        // Step 5: Get data from response
-        const data = response.data;
+    } catch (error) {
+        showError("City not found. Please try again.");
+    } finally {
+        searchBtn.disabled = false;
+    }
+}
 
-        // Step 6: Update HTML elements
-        document.getElementById("city").textContent = data.name;
+function showLoading() {
+    weatherDiv.innerHTML = `
+        <div class="spinner"></div>
+        <p>Loading...</p>
+    `;
+}
 
-        document.getElementById("temperature").textContent =
-            "Temperature: " + data.main.temp + "°C";
+function showError(message) {
+    weatherDiv.innerHTML = `
+        <div class="error">${message}</div>
+    `;
+}
 
-        document.getElementById("description").textContent =
-            data.weather[0].description;
+searchBtn.addEventListener("click", () => {
+    const city = cityInput.value.trim();
 
-        const iconCode = data.weather[0].icon;
+    if (city === "") {
+        showError("Please enter a city name.");
+        return;
+    }
 
-        document.getElementById("icon").src =
-            `https://openweathermap.org/img/wn/${iconCode}@2x.png`;
-
-    })
-    .catch(function(error) {
-        console.log("Error:", error);
-    });
-
+    getWeather(city);
+    cityInput.value = "";
+});
