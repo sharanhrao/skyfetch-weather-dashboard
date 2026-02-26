@@ -1,35 +1,109 @@
-// Step 1: Add your API key
-const apiKey = "d4f114df407ad407649d2d500c04a968";
+function WeatherApp() {
+    this.apiKey = "d4f114df407ad407649d2d500c04a968";
+    this.baseUrl = "https://api.openweathermap.org/data/2.5/";
 
-// Step 2: Choose a city
-const city = "London";
+    this.searchBtn = document.getElementById("searchBtn");
+    this.cityInput = document.getElementById("cityInput");
+    this.weatherContainer = document.getElementById("weatherContainer");
+    this.forecastContainer = document.getElementById("forecastContainer");
 
-// Step 3: Create API URL
-const url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+    this.init();
+}
 
-// Step 4: Fetch weather data
-axios.get(url)
-    .then(function(response) {
+/* =========================
+   INIT METHOD
+========================= */
+WeatherApp.prototype.init = function () {
+    this.searchBtn.addEventListener("click", this.handleSearch.bind(this));
+};
 
-        // Step 5: Get data from response
-        const data = response.data;
+/* =========================
+   HANDLE SEARCH
+========================= */
+WeatherApp.prototype.handleSearch = function () {
+    const city = this.cityInput.value.trim();
+    if (!city) return;
 
-        // Step 6: Update HTML elements
-        document.getElementById("city").textContent = data.name;
+    this.fetchWeatherData(city);
+};
 
-        document.getElementById("temperature").textContent =
-            "Temperature: " + data.main.temp + "°C";
+/* =========================
+   FETCH WEATHER DATA
+   Using Promise.all()
+========================= */
+WeatherApp.prototype.fetchWeatherData = function (city) {
 
-        document.getElementById("description").textContent =
-            data.weather[0].description;
+    const currentWeatherUrl =
+        `${this.baseUrl}weather?q=${city}&appid=${this.apiKey}&units=metric`;
 
-        const iconCode = data.weather[0].icon;
+    const forecastUrl =
+        `${this.baseUrl}forecast?q=${city}&appid=${this.apiKey}&units=metric`;
 
-        document.getElementById("icon").src =
-            `https://openweathermap.org/img/wn/${iconCode}@2x.png`;
+    Promise.all([
+        fetch(currentWeatherUrl),
+        fetch(forecastUrl)
+    ])
+    .then(responses => Promise.all(responses.map(res => res.json())))
+    .then(data => {
+        const currentData = data[0];
+        const forecastData = data[1];
 
+        this.displayCurrentWeather(currentData);
+        this.displayForecast(forecastData);
     })
-    .catch(function(error) {
-        console.log("Error:", error);
+    .catch(error => {
+        console.error("Error fetching data:", error);
     });
+};
 
+/* =========================
+   DISPLAY CURRENT WEATHER
+========================= */
+WeatherApp.prototype.displayCurrentWeather = function (data) {
+
+    if (data.cod !== 200) {
+        this.weatherContainer.innerHTML = `<p>City not found!</p>`;
+        return;
+    }
+
+    this.weatherContainer.innerHTML = `
+        <h2>${data.name}</h2>
+        <p>Temperature: ${data.main.temp} °C</p>
+        <p>Condition: ${data.weather[0].description}</p>
+        <img src="https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png">
+    `;
+};
+
+/* =========================
+   DISPLAY 5-DAY FORECAST
+========================= */
+WeatherApp.prototype.displayForecast = function (data) {
+
+    this.forecastContainer.innerHTML = "";
+
+    if (data.cod !== "200") return;
+
+    const dailyData = data.list.filter((item, index) => index % 8 === 0);
+
+    dailyData.slice(0, 5).forEach(day => {
+
+        const card = document.createElement("div");
+        card.classList.add("forecast-card");
+
+        const date = new Date(day.dt_txt);
+
+        card.innerHTML = `
+            <h4>${date.toDateString()}</h4>
+            <p>${day.main.temp} °C</p>
+            <p>${day.weather[0].description}</p>
+            <img src="https://openweathermap.org/img/wn/${day.weather[0].icon}@2x.png">
+        `;
+
+        this.forecastContainer.appendChild(card);
+    });
+};
+
+/* =========================
+   CREATE APP INSTANCE
+========================= */
+const app = new WeatherApp();
