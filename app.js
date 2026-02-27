@@ -7,6 +7,11 @@ function WeatherApp() {
     this.weatherContainer = document.getElementById("weatherContainer");
     this.forecastContainer = document.getElementById("forecastContainer");
 
+    this.recentContainer = document.getElementById("recentContainer");
+    this.clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
+    this.recentSearches = [];
+
     this.init();
 }
 
@@ -15,6 +20,10 @@ function WeatherApp() {
 ========================= */
 WeatherApp.prototype.init = function () {
     this.searchBtn.addEventListener("click", this.handleSearch.bind(this));
+    this.clearHistoryBtn.addEventListener("click", this.clearHistory.bind(this));
+
+    this.loadRecentSearches();
+    this.loadLastCity();
 };
 
 /* =========================
@@ -29,7 +38,6 @@ WeatherApp.prototype.handleSearch = function () {
 
 /* =========================
    FETCH WEATHER DATA
-   Using Promise.all()
 ========================= */
 WeatherApp.prototype.fetchWeatherData = function (city) {
 
@@ -48,8 +56,16 @@ WeatherApp.prototype.fetchWeatherData = function (city) {
         const currentData = data[0];
         const forecastData = data[1];
 
+        if (currentData.cod !== 200) {
+            this.weatherContainer.innerHTML = `<p>City not found!</p>`;
+            return;
+        }
+
         this.displayCurrentWeather(currentData);
         this.displayForecast(forecastData);
+
+        this.saveRecentSearch(currentData.name);
+        localStorage.setItem("lastCity", currentData.name);
     })
     .catch(error => {
         console.error("Error fetching data:", error);
@@ -57,14 +73,67 @@ WeatherApp.prototype.fetchWeatherData = function (city) {
 };
 
 /* =========================
+   RECENT SEARCH METHODS
+========================= */
+WeatherApp.prototype.loadRecentSearches = function () {
+    const stored = localStorage.getItem("recentSearches");
+    this.recentSearches = stored ? JSON.parse(stored) : [];
+    this.displayRecentSearches();
+};
+
+WeatherApp.prototype.saveRecentSearch = function (city) {
+
+    city = city.charAt(0).toUpperCase() + city.slice(1).toLowerCase();
+
+    this.recentSearches = this.recentSearches.filter(c => c !== city);
+    this.recentSearches.unshift(city);
+
+    if (this.recentSearches.length > 5) {
+        this.recentSearches.pop();
+    }
+
+    localStorage.setItem("recentSearches", JSON.stringify(this.recentSearches));
+    this.displayRecentSearches();
+};
+
+WeatherApp.prototype.displayRecentSearches = function () {
+
+    this.recentContainer.innerHTML = "";
+
+    this.recentSearches.forEach(city => {
+        const btn = document.createElement("button");
+        btn.textContent = city;
+        btn.classList.add("recent-btn");
+
+        btn.addEventListener("click", () => {
+            this.fetchWeatherData(city);
+        });
+
+        this.recentContainer.appendChild(btn);
+    });
+};
+
+WeatherApp.prototype.clearHistory = function () {
+    localStorage.removeItem("recentSearches");
+    localStorage.removeItem("lastCity");
+    this.recentSearches = [];
+    this.displayRecentSearches();
+};
+
+/* =========================
+   AUTO LOAD LAST CITY
+========================= */
+WeatherApp.prototype.loadLastCity = function () {
+    const lastCity = localStorage.getItem("lastCity");
+    if (lastCity) {
+        this.fetchWeatherData(lastCity);
+    }
+};
+
+/* =========================
    DISPLAY CURRENT WEATHER
 ========================= */
 WeatherApp.prototype.displayCurrentWeather = function (data) {
-
-    if (data.cod !== 200) {
-        this.weatherContainer.innerHTML = `<p>City not found!</p>`;
-        return;
-    }
 
     this.weatherContainer.innerHTML = `
         <h2>${data.name}</h2>
@@ -75,7 +144,7 @@ WeatherApp.prototype.displayCurrentWeather = function (data) {
 };
 
 /* =========================
-   DISPLAY 5-DAY FORECAST
+   DISPLAY FORECAST
 ========================= */
 WeatherApp.prototype.displayForecast = function (data) {
 
